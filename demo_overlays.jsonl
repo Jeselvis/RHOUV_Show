@@ -1,0 +1,7 @@
+{"type": "course_transition", "course": "demo", "display": "Overlay Demo"}
+{"type": "table_talk", "speaker": "Vivienne Davenport", "text": "I think everyone at this table knows exactly what they did.", "course": "demo"}
+{"type": "table_talk", "speaker": "Petra Voss", "text": "Actually, Vivienne, I have something to share with the group.", "course": "demo"}
+{"type": "receipt_played", "speaker": "Petra Voss", "target": "Vivienne Davenport", "fact": "La Vie Vivienne has never turned a profit. Funded entirely by her ex-husband's divorce settlement.", "course": "demo"}
+{"type": "composure_delta", "speaker": "Vivienne Davenport", "delta": -20.0, "composure": 60.0, "reason": "exposed publicly by Petra's receipt", "course": "demo"}
+{"type": "table_talk", "speaker": "Vivienne Davenport", "text": "That is absolutely not true.", "course": "demo"}
+{"type": "table_talk", "speaker": "Cassandra Cole", "text": "Oh. My. God.", "course": "demo"}

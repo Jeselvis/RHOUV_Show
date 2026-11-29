@@ -1,0 +1,27 @@
+# TTS
+kokoro==0.9.4  # pin — voice IDs are model-specific, bump deliberately
+edge-tts>=6.1.0
+
+# Image compositing
+Pillow>=10.0.0
+numpy>=1.26.0
+
+# Audio
+pydub>=0.25.1
+soundfile>=0.12.1
+
+# Config
+PyYAML>=6.0.1
+
+# LLM director (optional — only needed with --director flag)
+anthropic>=0.40.0
+openai>=1.50.0
+# google-generativeai>=0.8.0  # uncomment for Gemini support
+
+# Asset generation (optional — only needed for tools/gen_assets.py)
+replicate>=0.34.0
+fal-client>=0.4.0
+# stability-sdk  # uncomment for Stability AI backend
+
+# Video (fallback only — prefer FFmpeg direct pipe for >1000 frames)
+moviepy>=1.0.3

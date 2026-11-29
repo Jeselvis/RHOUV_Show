@@ -1,0 +1,121 @@
+# Asset generation config for RHOUV_Show
+# Used by tools/gen_assets.py
+#
+# style_suffix appended to every prompt automatically.
+# Override per-asset with style_override to skip it.
+
+style_suffix: >-
+  flat 2D animation background art style, South Park aesthetic,
+  slightly thick outlines, warm cinematic lighting, no people, 16:9 aspect ratio
+
+assets:
+
+  # ── Scene backgrounds ──────────────────────────────────────────────────────
+
+  - name: table
+    path: assets/scenes/table.png
+    width: 1280
+    height: 720
+    prompt: >-
+      upscale restaurant dining room interior, straight-on camera angle at seated eye level,
+      long rectangular dining table centered horizontally filling the width of the frame,
+      white linen tablecloth draped to the floor on the near side,
+      exactly six evenly-spaced place settings along the far edge of the table
+      each with dinner plate wine glass and folded napkin and cutlery,
+      three tall candlestick holders as centerpiece evenly spaced along table center,
+      four high-back upholstered chairs visible behind the table center evenly spaced,
+      one upholstered chair visible at each end of the table turned sideways
+      so its seat faces inward toward the table center,
+      ornate wall sconces flanking a large framed painting centered on the back wall,
+      warm amber candlelight glow, dark rich restaurant interior,
+      camera height at seated level showing full tabletop and chair backs
+
+  # Background layer only — characters sit in front of this, table_front goes over them
+  - name: table_back
+    path: assets/scenes/table_back.png
+    width: 1280
+    height: 720
+    prompt: >-
+      upscale restaurant dining room interior, straight-on camera angle,
+      back wall with ornate sconces and art, six dining chairs visible behind a table line,
+      warm amber candlelight glow from below frame, richly decorated walls,
+      NO table surface visible, NO candles in foreground, background only
+
+  # Foreground layer — composited ON TOP of characters for depth
+  - name: table_front
+    path: assets/scenes/table_front.png
+    width: 1280
+    height: 720
+    transparent: true
+    prompt: >-
+      restaurant dining table foreground edge only, pure white background, straight-on camera angle,
+      bottom quarter of frame only: white linen tablecloth edge running full width,
+      exactly six evenly-spaced place settings with plates wine glasses and cutlery,
+      three tall candlesticks with lit flames evenly spaced along the table,
+      small floral centerpiece, NO walls, NO chairs, NO ceiling, NO people,
+      flat 2D animation art style, South Park aesthetic, slightly thick outlines,
+      only the table surface and items on it, everything above the tablecloth is empty white
+
+  - name: confessional
+    path: assets/scenes/confessional.png
+    width: 1280
+    height: 720
+    prompt: >-
+      reality TV confessional booth, decorative fabric backdrop with subtle pattern,
+      single upholstered chair slightly off-center, soft overhead spotlight creating
+      a glamorous glow, production interview setup, slightly theatrical
+
+  - name: pre_dinner
+    path: assets/scenes/pre_dinner.png
+    width: 1280
+    height: 720
+    prompt: >-
+      upscale hotel cocktail lounge, backlit bar shelves lined with bottles,
+      warm amber glow, polished bar counter, open floor in foreground,
+      art deco architectural details, moody ambient lighting
+
+  - name: lobby
+    path: assets/scenes/lobby.png
+    width: 1280
+    height: 720
+    prompt: >-
+      grand hotel lobby corridor, marble floor with geometric inlay,
+      ornate columns, tall ceilings with crystal chandeliers,
+      soft overhead lighting, hallway depth perspective, gold and cream tones
+
+  # ── Side-table camera angle (looking lengthwise down the table) ───────────
+
+  - name: table_side
+    path: assets/scenes/table_side.png
+    width: 1280
+    height: 720
+    prompt: >-
+      upscale restaurant dining room, camera angle looking lengthwise down
+      a long dining table, table receding into background with place settings,
+      candles, wine glasses, characters' seats visible along both sides,
+      warm amber candlelight, ornate walls
+
+  # ── Dramatic overlays (transparent PNG) ───────────────────────────────────
+
+  - name: fire_overlay
+    path: assets/scenes/overlays/fire.png
+    width: 1280
+    height: 720
+    transparent: true
+    prompt: >-
+      restaurant dining room on fire, flames rising from tablecloth edges
+      and wall drapes, thick black smoke curling at top of frame,
+      dramatic orange and red glow, no people, transparent background PNG,
+      slightly cartoonish exaggerated for comedy, flat 2D animation style
+
+  # ── Title cards ───────────────────────────────────────────────────────────
+
+  - name: title_card_base
+    path: assets/scenes/title_card.png
+    width: 1280
+    height: 720
+    prompt: >-
+      elegant ornate title card background, dark rich jewel tones,
+      gold filigree border decorations, velvet texture suggestion,
+      space in center for text overlay, luxury reality TV aesthetic,
+      flat 2D animation style, South Park aesthetic

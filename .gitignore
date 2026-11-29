@@ -1,0 +1,35 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+
+# Rendered output
+output/
+
+# Generated during render (temp frames + per-line audio)
+frames/
+*.wav
+*.mp3
+*.aiff
+
+# macOS
+.DS_Store
+.AppleDouble
+
+# Downloaded archives
+*.zip
+
+# Env / secrets
+.env
+.env.*
+
+# Editor
+.idea/
+.vscode/
+*.swp
+._*

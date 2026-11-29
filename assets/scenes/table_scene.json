@@ -1,0 +1,18 @@
+{
+  "_comment": "All values are frame pixels (1280x720). Geometry derives from these.",
+  "table_far_y": 346,
+  "table_near_y": 630,
+  "table_left_x": 250,
+  "table_right_x": 1030,
+  "chair_height": 120,
+  "n_far_seats": 4,
+  "end_chair_left_x": 225,
+  "end_chair_right_x": 1055,
+  "end_depth_frac": 0.33,
+  "far_scale_max": 0.60,
+  "end_scale": 0.65,
+  "cloth_color": [218, 212, 200],
+  "cloth_edge_color": [155, 148, 136],
+  "chair_color": [80, 35, 35],
+  "chair_outline_color": [45, 15, 15]
+}

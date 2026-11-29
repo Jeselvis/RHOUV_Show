@@ -1,0 +1,63 @@
+# Drama action manifest
+# Each entry maps keywords in drama_action content → animation config
+#
+# type: procedural  — handled in code, no external PNGs needed
+# type: asset       — loads frame sequence from assets/actions/<name>/frame_*.png
+#
+# anchor: aggressor | victim | absolute
+# offset: [x, y] pixels from anchor center (positive = right, down)
+#   For face-level hits: y ≈ -(rig_height * BASE_SCALE * 0.85) ≈ -400 at current scale
+#   For head-level pours: y ≈ -(rig_height * BASE_SCALE * 0.80) ≈ -380
+# flip_for_direction: true = x-mirror clip if victim is left of aggressor
+
+slap:
+  type: procedural          # arm rotation toward victim + impact star overlay
+  keywords: ["slaps", "smacks", "hits", "strikes"]
+  duration_frames: 8
+  impact_frame: 4           # which frame to show impact_star.png
+  impact_sprite: assets/actions/impact_star.png
+  anchor: victim
+  offset: [0, -400]         # face level
+
+shake:
+  type: procedural          # horizontal shake of character
+  keywords: ["slams", "throws", "pounds"]
+  duration_frames: 6
+  shake_px: 8               # max shake offset in pixels
+  anchor: aggressor
+
+wine_pour:
+  type: asset
+  keywords: ["pours wine", "dumps wine", "throws wine", "tips wine"]
+  duration_frames: 14
+  anchor: aggressor
+  offset: [0, -380]         # above head, stream falls down
+  flip_for_direction: true
+  # art spec: see build-log.md
+
+wine_splash:
+  type: asset
+  keywords: ["splashes", "douses"]
+  duration_frames: 6
+  anchor: victim
+  offset: [0, -360]
+  flip_for_direction: false
+  # art spec: see build-log.md
+
+slide_exit:
+  type: procedural
+  keywords: ["storms off", "exits", "storms out", "leaves", "walks out"]
+  duration_frames: 12
+  direction: right           # slide off screen right; flip to left if facing left
+
+rise:
+  type: procedural
+  keywords: ["stands", "rises", "stands up", "gets up"]
+  duration_frames: 12
+  translate_y: -20           # px upward over duration
+
+laugh:
+  type: procedural
+  keywords: ["laughs", "cackles", "giggles"]
+  duration_frames: 12
+  mouth_sequence: ["B", "C", "B", "C", "B", "C"]   # fast flap cycle

@@ -1,0 +1,17 @@
+{
+  "far_chair_x": [
+    256,
+    512,
+    768,
+    1024
+  ],
+  "far_table_y": 346,
+  "far_chair_top_y": 285,
+  "far_chair_width": 185,
+  "far_scale_max": 0.85,
+  "end_chair_left_x": 95,
+  "end_chair_right_x": 1164,
+  "end_torso_bottom_y": 440,
+  "end_scale": 0.44,
+  "_method": "pixel"
+}

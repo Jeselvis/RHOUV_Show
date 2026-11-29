@@ -1,0 +1,97 @@
+# Floor plan room positions — pixel coordinates in the PRE-CROP 1280×720 source frame.
+# Original background.png is 2560×1440; _load_background() resizes to 1280×720 first,
+# then _bg_transform() converts these coords to the zoomed output frame at render time.
+# _BG_CROP = (90, 60, 979, 560)  — tune alongside room coords after first test render.
+# Scale: sx=sy≈1.44 (uniform — 16:9 crop, width=889, height=500).
+#
+# x, y:    seed point inside the room in pre-crop source-frame pixels.
+#          BFS flood-fill finds the true centroid from here — doesn't need to be
+#          pixel-precise, just clearly inside the room walls.
+# w, h:    approximate room interior dimensions in source-frame pixels.
+#          Used as BFS radius cap (prevents doorway escape) and slot spacing.
+# max_slots: max simultaneous occupants.
+# entry:   door/hallway waypoint in source-frame coords [x, y].
+#          Movement routes: from_pos → from_entry → to_entry → target_slot.
+#
+# Villa layout (VILLA SERENATA, top-to-bottom):
+#   Ocean View Suite  — upper right (best room: ocean view, en-suite, king bed)
+#   Garden Room       — upper centre (french doors to garden, two queens)
+#   Bunk Room         — upper left notch (twin bunks, nautical decor)
+#   Reading Nook      — left wing (smallest room, single bed, good wifi)
+#   Common Area       — centre hub (open plan, dining table, lounge)
+#   Pool              — right exterior (organic oval shape)
+#   Pool Cabana       — lower left separate structure
+#   Entrance          — bottom centre foyer
+
+rooms:
+  ocean_view_suite:
+    x: 830
+    y: 175
+    w: 200
+    h: 130
+    max_slots: 2
+    label: "Ocean View Suite"
+    entry: [830, 250]       # south door → bedroom corridor
+
+  garden_room:
+    x: 680
+    y: 145
+    w: 190
+    h: 130
+    max_slots: 1
+    label: "Garden Room"
+    entry: [680, 250]       # south door → bedroom corridor
+
+  bunk_room:
+    x: 547
+    y: 175
+    w: 110
+    h: 130
+    max_slots: 1
+    label: "Bunk Room"
+    entry: [547, 250]       # south door → main corridor
+
+  reading_nook:
+    x: 380
+    y: 277
+    w: 155
+    h: 85
+    max_slots: 1
+    label: "Reading Nook"
+    entry: [460, 265]       # east door → common area corridor
+
+  common_area:
+    x: 580
+    y: 345
+    w: 210
+    h: 170
+    max_slots: 6
+    label: "Common Area"
+    entry: [580, 254]       # north door → bedroom corridor
+
+  pool:
+    x: 840
+    y: 395
+    w: 270
+    h: 190
+    max_slots: 3
+    label: "Pool"
+    entry: [645, 395]       # west entrance from villa
+
+  pool_cabana:
+    x: 335
+    y: 440
+    w: 200
+    h: 90
+    max_slots: 1
+    label: "Pool Cabana"
+    entry: [430, 440]       # east door → main building path
+
+  entrance:
+    x: 580
+    y: 540
+    w: 140
+    h: 55
+    max_slots: 3
+    label: "Entrance"
+    entry: [580, 495]       # interior foyer door

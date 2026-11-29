@@ -1,0 +1,36 @@
+backend: kokoro
+
+# Kokoro 0.9.4 female voices: af_heart  af_sky  af_bella  af_nova
+# Only 4 female voices for 6 characters — nova and sky reused with large speed deltas
+# so the same underlying voice reads as a different character.
+
+voices:
+  Vivienne Davenport:   # Queen Bee — slow, deliberate, every pause is a weapon
+    backend: kokoro
+    voice_id: af_nova
+    speed: 0.88
+
+  Cassandra Cole:       # Frenemy — light, honeyed, slightly quick
+    backend: kokoro
+    voice_id: af_sky
+    speed: 1.05
+
+  Bianca Noel:          # Former It-Girl — refined, wistful, slightly clipped
+    backend: kokoro
+    voice_id: af_bella
+    speed: 0.93
+
+  Diane Wentworth:      # Peacemaker (lying) — warm, theatrical, gushing
+    backend: kokoro
+    voice_id: af_heart
+    speed: 1.10
+
+  Petra Voss:           # Chaos Agent — deadpan, flat; reuses nova but 10% faster than Vivienne
+    backend: kokoro
+    voice_id: af_nova
+    speed: 0.98
+
+  Madison Fleur:        # Newcomer — goofy, enthusiastic; reuses sky but noticeably faster than Cassandra
+    backend: kokoro
+    voice_id: af_sky
+    speed: 1.18

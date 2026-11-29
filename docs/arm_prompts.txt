@@ -1,0 +1,105 @@
+ARM ASSET PROMPTS
+=================
+Use the approved arm image as style reference for all queries.
+Run rembg on each output. Save to assets/arms/
+
+PREFIX (same for all — do not change):
+---------------------------------------
+Game asset, reference sheet style, clean sprite, centered
+floating in frame, plain white background, no shadow,
+no artistic composition, no cropping, no props, no surface,
+no table, arm floating in void. Photorealistic woman's arm,
+fair skin, feminine, elegant, slender, manicured nails,
+no sleeve. [ATTACH REFERENCE IMAGE]
+
+
+=====================================
+1. arm_front_right_rest.png
+=====================================
+[PREFIX]
+Right forearm and hand, palm facing down, wrist flat,
+fingers relaxed and extended, table-resting pose,
+straight-on front view, slight downward angle.
+
+
+=====================================
+2. arm_front_left_rest.png
+=====================================
+[PREFIX]
+Left forearm and hand, palm facing down, wrist flat,
+fingers relaxed and extended, table-resting pose,
+straight-on front view, slight downward angle.
+
+
+=====================================
+3. arm_front_right_gesture.png
+=====================================
+[PREFIX]
+Right forearm and hand raised, index finger pointing
+upward, emphatic gesture, animated expression,
+straight-on front view.
+
+
+=====================================
+4. arm_front_left_gesture.png
+=====================================
+[PREFIX]
+Left forearm and hand raised, open palm facing outward,
+emphatic gesture, animated expression,
+straight-on front view.
+
+
+=====================================
+5. arm_front_right_wineglass.png
+=====================================
+[PREFIX]
+Right hand and forearm holding crystal wine glass by stem,
+fingers pinched around stem, glass upright,
+straight-on front view, slight downward angle.
+
+
+=====================================
+6. arm_front_right_pour.png
+=====================================
+[PREFIX]
+Right forearm and hand gripping wine glass, wrist tilted
+forward in pouring motion, glass angled down,
+straight-on front view.
+
+
+=====================================
+7. arm_front_right_slap.png
+=====================================
+[PREFIX]
+Right forearm and hand mid-swing, arm extended outward,
+hand flat open, dramatic slapping motion, slight motion blur,
+straight-on front view.
+
+
+=====================================
+8. arm_front_left_slap.png
+=====================================
+[PREFIX]
+Left forearm and hand mid-swing, arm extended outward,
+hand flat open, dramatic slapping motion, slight motion blur,
+straight-on front view.
+
+
+=====================================
+9. arm_side_near_rest.png
+=====================================
+[PREFIX]
+Forearm and hand in strict 90-degree side profile,
+left-to-right orientation, palm facing down,
+fingers relaxed and extended, table-resting pose,
+wrist flat, side view only.
+
+
+=====================================
+10. arm_side_near_gesture.png
+=====================================
+[PREFIX]
+Forearm and hand in strict 90-degree side profile,
+left-to-right orientation, forearm raised from resting,
+hand open, gesturing forward,
+side view only.
