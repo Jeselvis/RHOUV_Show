@@ -187,6 +187,38 @@ def api_episodes():
     return jsonify([str(f) for f in files])
 
 
+@app.route("/api/outputs")
+def api_outputs():
+    if not OUTPUT_DIR.exists():
+        return jsonify([])
+    files = sorted(
+        (f for f in OUTPUT_DIR.glob("*.mp4") if not f.name.startswith("._")),
+        key=lambda f: f.stat().st_mtime,
+        reverse=True,
+    )
+    result = []
+    for f in files:
+        st = f.stat()
+        result.append({
+            "name":     f.name,
+            "size_mb":  round(st.st_size / 1_048_576, 1),
+            "modified": datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M"),
+        })
+    return jsonify(result)
+
+
+@app.route("/api/open", methods=["POST"])
+def api_open():
+    name = (request.json or {}).get("name", "")
+    if not name:
+        return jsonify({"ok": False, "error": "no name"})
+    path = OUTPUT_DIR / name
+    if not path.exists() or not path.suffix == ".mp4":
+        return jsonify({"ok": False, "error": "file not found"})
+    subprocess.Popen(["open", str(path)])
+    return jsonify({"ok": True})
+
+
 @app.route("/api/start", methods=["POST"])
 def api_start():
     data     = request.json or {}
@@ -302,6 +334,13 @@ input[type=checkbox]{width:14px;height:14px;cursor:pointer;accent-color:#3fb950}
 
 #log{font-size:12px;margin-top:10px;min-height:16px;color:#3fb950}
 #log.err{color:#f85149}
+
+/* Output list */
+.out-row{display:flex;align-items:center;gap:14px;padding:7px 6px;border-radius:4px;transition:background .1s}
+.out-row:hover{background:#21262d}
+.out-name{color:#e6edf3;font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.out-meta{color:#8b949e;font-size:11px;white-space:nowrap}
+.btn.play{background:#21262d;border-color:#58a6ff;color:#58a6ff;padding:4px 12px;font-size:11px}
 </style>
 </head>
 <body>
@@ -310,6 +349,11 @@ input[type=checkbox]{width:14px;height:14px;cursor:pointer;accent-color:#3fb950}
 <div class="card" id="job-card">
   <div class="card-title">Current Job</div>
   <div id="job-content" style="color:#8b949e">Loading…</div>
+</div>
+
+<div class="card">
+  <div class="card-title">Finished Jobs</div>
+  <div id="outputs-content" style="color:#8b949e">Loading…</div>
 </div>
 
 <div class="card">
@@ -476,9 +520,39 @@ async function startRender() {
   }
 }
 
+    async function loadOutputs() {
+      try {
+        const r    = await fetch('/api/outputs');
+        const list = await r.json();
+        const el   = document.getElementById('outputs-content');
+        if (!list.length) {
+          el.innerHTML = '<span style="color:#8b949e">No MP4s in output/ yet.</span>';
+          return;
+        }
+        el.innerHTML = list.map(f => `
+          <div class="out-row">
+            <span class="out-name">${f.name}</span>
+            <span class="out-meta">${f.size_mb} MB &nbsp;·&nbsp; ${f.modified}</span>
+            <button class="btn play" onclick="openFile('${f.name.replace(/'/g,"\\'")}')">▶ Open</button>
+          </div>`).join('');
+      } catch(e) {}
+    }
+
+    async function openFile(name) {
+      const r = await fetch('/api/open', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({name}),
+      });
+      const d = await r.json();
+      if (!d.ok) alert('Could not open: ' + d.error);
+    }
+
 fetchStatus();
 loadEpisodes();
+loadOutputs();
 setInterval(fetchStatus, 3000);
+setInterval(loadOutputs, 15000);
 </script>
 </body>
 </html>"""
