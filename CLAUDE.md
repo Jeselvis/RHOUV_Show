@@ -335,6 +335,44 @@ Auto-arranges `max_slots` positions in a grid that fits within room dimensions w
 
 `composite_floor_plan_scene()` called when scene has `room_pick` or `room_move` cues. Walk-then-speak: if speaker is in a different room than previous speaker, they walk there before dialogue renders.
 
+## Render monitor UI
+
+`tools/render_ui.py` — Flask web UI for render jobs. Run once, leave open in browser.
+
+```bash
+.venv/bin/python tools/render_ui.py
+# → http://localhost:5111
+```
+
+Features:
+- Live progress bar (scenes done/total, %, frames written, frames/sec)
+- Pause (SIGSTOP) / Resume (SIGCONT) / Stop (SIGTERM) buttons
+- Start New Render form — picks episode from `../RHOUV/runs/`, sets output path, optional clear-workdir
+- Auto-polls every 3s
+
+Pause/resume requires render started with `--workdir .render_work` (so progress.json exists). PID written to progress.json at render startup. SIGSTOP/SIGCONT work on the Python process; any active subprocess (rhubarb/ffmpeg) finishes its current call then pauses on next Python step.
+
+## Render job tracking
+
+Renders write `{workdir}/progress.json` after each completed scene. Fields:
+- `episode`, `output_path`, `total_scenes`, `started_at`, `last_updated`, `opening_frames`
+- `completed_scenes[]` — per-scene: `index`, `frame_start`, `frame_count`, `audio_files[]`, `timestamps[]`
+
+**Check status** (works while render is running):
+```bash
+.venv/bin/python tools/render_status.py           # defaults to .render_work
+.venv/bin/python tools/render_status.py /path/to/workdir
+```
+
+**Resume** after crash or sleep (requires `--workdir` on original run):
+```bash
+.venv/bin/python -m renderer.render \
+  --episode <same jsonl> --workdir .render_work --output <same mp4> --resume
+```
+Resume skips completed scenes (audio+frames already on disk) and reconstructs `all_tts` from saved audio paths. Mid-scene crash = that scene re-renders from scratch (safe, frames overwritten).
+
+**Progress tracking only works when `--workdir` is passed.** Without it, work_dir is a tempdir that gets cleaned up — no progress.json written.
+
 ## Status
 
 Pipeline complete and smoke-tested end-to-end (TTS + lipsync + composite + encode all working).

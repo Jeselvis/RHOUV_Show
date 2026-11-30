@@ -131,6 +131,40 @@ assets/scenes/
 
 `--workdir` keeps frames and audio on disk for inspection. Remove it for production (auto-cleanup).
 
+**Production render** (saves progress for resume/status):
+```bash
+.venv/bin/python -m renderer.render \
+  --episode ../RHOUV/runs/episode_<timestamp>.jsonl \
+  --assets assets/ \
+  --workdir .render_work \
+  --output output/episode.mp4
+```
+
+**Monitor with web UI** (recommended):
+```bash
+.venv/bin/python tools/render_ui.py
+# Open http://localhost:5111
+```
+Live progress bar, pause/resume/stop buttons, start new renders.
+
+**Or check status in terminal:**
+```bash
+.venv/bin/python tools/render_status.py
+```
+
+**Resume** after crash/sleep (skips completed scenes, picks up where it left off):
+```bash
+.venv/bin/python -m renderer.render \
+  --episode ../RHOUV/runs/episode_<timestamp>.jsonl \
+  --assets assets/ \
+  --workdir .render_work \
+  --output output/episode.mp4 \
+  --resume
+```
+
+Resume reads `.render_work/progress.json` written after each completed scene.
+If the crash happened mid-scene, that scene re-renders from scratch (safe — frames are overwritten).
+
 Check intermediate output:
 ```bash
 # See what scenes were parsed

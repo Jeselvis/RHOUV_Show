@@ -12,6 +12,8 @@ Requires:
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import shutil
 import tempfile
 from datetime import datetime
@@ -25,6 +27,30 @@ from renderer.encode import encode_episode
 from renderer.lipsync import lipsync_scene
 from renderer.parse import DialogueLine, Episode, Scene, parse_episode
 from renderer.tts import VoiceConfig, load_voices, synthesize_scene
+
+# ---------------------------------------------------------------------------
+# Progress / resume helpers
+# ---------------------------------------------------------------------------
+
+def _write_progress(work_dir: Path, data: dict) -> None:
+    data["last_updated"] = datetime.now().isoformat()
+    (work_dir / "progress.json").write_text(json.dumps(data, indent=2))
+
+
+def _load_progress(work_dir: Path) -> dict | None:
+    p = work_dir / "progress.json"
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def _reconstruct_tts(scene_data: dict) -> list:
+    """Rebuild tts_results list from a completed-scene progress record."""
+    return [
+        (DialogueLine(speaker="", text="", event_type="table_talk", timestamp=ts), Path(p))
+        for p, ts in zip(scene_data["audio_files"], scene_data["timestamps"])
+    ]
+
+
+# ---------------------------------------------------------------------------
 
 _OPENING_TITLE_SECONDS     = 2.0
 _OPENING_RESTAURANT_SECONDS = 3.0
@@ -238,6 +264,7 @@ def render_episode(
     work_dir: Path | None = None,
     director_backend: str | None = None,
     director_model: str | None = None,
+    resume: bool = False,
 ) -> Path:
     print(f"Parsing {episode_path.name}…")
     episode = parse_episode(episode_path)
@@ -283,22 +310,62 @@ def render_episode(
     all_tts: list = []
     start_frame = 0
 
-    try:
-        # --- Opening sequence (title card + ken-burns exterior) ---
-        opening_frames = _render_opening_frames(frames_dir, assets_dir, start_frame=0)
-        if opening_frames > 0:
-            from pydub import AudioSegment as _AS
-            sil_ms = int(opening_frames / FPS * 1000)
-            opening_sil_path = audio_dir / "opening_silence.wav"
-            _AS.silent(duration=sil_ms).export(str(opening_sil_path), format="wav")
+    # Load existing progress if resuming
+    saved = _load_progress(work_dir) if resume else None
+    if saved:
+        completed_map = {s["index"]: s for s in saved.get("completed_scenes", [])}
+        start_frame = saved.get("opening_frames", 0)
+        opening_sil_path = audio_dir / "opening_silence.wav"
+        if start_frame > 0 and opening_sil_path.exists():
             all_tts.append((DialogueLine(speaker="", text="", event_type="table_talk"),
                             opening_sil_path))
-            start_frame = opening_frames
-            print(f"Opening: {opening_frames} frames ({sil_ms/1000:.1f}s)")
+        progress = saved
+        print(f"Resuming: {len(completed_map)}/{progress['total_scenes']} scenes already done")
+    else:
+        completed_map = {}
+        progress = {
+            "episode": str(episode_path),
+            "output_path": str(output_path),
+            "total_scenes": len(episode.scenes),
+            "started_at": datetime.now().isoformat(),
+            "opening_frames": 0,
+            "completed_scenes": [],
+        }
+
+    # Always write PID so the UI can find and control this process
+    progress["pid"] = os.getpid()
+    _write_progress(work_dir, progress)
+
+    try:
+        # --- Opening sequence (title card + ken-burns exterior) ---
+        if not completed_map:  # only render opening on fresh start
+            opening_frames = _render_opening_frames(frames_dir, assets_dir, start_frame=0)
+            if opening_frames > 0:
+                from pydub import AudioSegment as _AS
+                sil_ms = int(opening_frames / FPS * 1000)
+                opening_sil_path = audio_dir / "opening_silence.wav"
+                opening_sil_path.parent.mkdir(parents=True, exist_ok=True)
+                _AS.silent(duration=sil_ms).export(str(opening_sil_path), format="wav")
+                all_tts.append((DialogueLine(speaker="", text="", event_type="table_talk"),
+                                opening_sil_path))
+                start_frame = opening_frames
+                progress["opening_frames"] = opening_frames
+                _write_progress(work_dir, progress)
+                print(f"Opening: {opening_frames} frames ({sil_ms/1000:.1f}s)")
 
         for i, scene in enumerate(episode.scenes):
             if not scene.lines:
                 continue
+
+            # --- Resume: skip completed scenes ---
+            if i in completed_map:
+                scene_data = completed_map[i]
+                tts_results = _reconstruct_tts(scene_data)
+                all_tts.extend(tts_results)
+                start_frame = scene_data["frame_start"] + scene_data["frame_count"]
+                print(f"Scene {i+1}/{len(episode.scenes)}: skipped (done, {scene_data['frame_count']} frames)")
+                continue
+
             print(f"\nScene {i+1}/{len(episode.scenes)}: {scene.display or scene.course or '(unnamed)'}")
 
             characters = _load_characters(scene, assets_dir, slot_map, char_lookup)
@@ -335,6 +402,7 @@ def render_episode(
             lipsync_results = lipsync_scene(tts_results)
 
             print(f"  Compositing…")
+            frame_start_this_scene = start_frame
             # Floor plan scenes: any scene with room_pick or room_move cues
             is_floor_plan = any(
                 e.cue_type in ("room_pick", "room_move") for e in scene.cues
@@ -365,6 +433,16 @@ def render_episode(
             start_frame += len(frame_paths)
             print(f"  → {len(frame_paths)} frames")
 
+            # Save progress checkpoint after each completed scene
+            progress["completed_scenes"].append({
+                "index": i,
+                "frame_start": frame_start_this_scene,
+                "frame_count": len(frame_paths),
+                "audio_files": [str(p) for _, p in tts_results],
+                "timestamps": [line.timestamp for line, _ in tts_results],
+            })
+            _write_progress(work_dir, progress)
+
         print(f"\nEncoding → {output_path}")
         encode_episode(
             frames_dir=frames_dir,
@@ -391,12 +469,17 @@ def main() -> None:
                         help="Enable LLM director. Backend: anthropic | openai | gemini")
     parser.add_argument("--director-model", default=None, metavar="MODEL",
                         help="Model override for director (e.g. claude-opus-4-8, gpt-4o, gemini-1.5-pro)")
+    parser.add_argument("--resume", action="store_true",
+                        help="Resume from progress.json in --workdir (requires --workdir)")
     args = parser.parse_args()
 
     if args.output is None:
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
         args.output = Path("output") / f"episode_{ts}.mp4"
     args.output.parent.mkdir(parents=True, exist_ok=True)
+
+    if args.resume and args.workdir is None:
+        parser.error("--resume requires --workdir")
 
     render_episode(
         episode_path=args.episode,
@@ -406,6 +489,7 @@ def main() -> None:
         work_dir=args.workdir,
         director_backend=args.director,
         director_model=args.director_model,
+        resume=args.resume,
     )
 
 

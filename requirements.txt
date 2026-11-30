@@ -25,3 +25,6 @@ fal-client>=0.4.0
 
 # Video (fallback only — prefer FFmpeg direct pipe for >1000 frames)
 moviepy>=1.0.3
+
+# Render monitor UI
+flask>=3.0.0
