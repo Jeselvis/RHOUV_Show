@@ -59,7 +59,7 @@ def encode_video(
     cmd = [
         "ffmpeg", "-y",
         "-framerate", str(fps),
-        "-i", str(frames_dir / "frame_%06d.png"),
+        "-i", str(frames_dir / "frame_%06d.jpg"),
         "-i", str(audio_path),
         "-c:v", "libx264",
         "-preset", "medium",

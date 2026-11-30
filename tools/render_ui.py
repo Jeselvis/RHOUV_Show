@@ -81,7 +81,7 @@ def api_status():
         state = "done" if output_path.exists() else "stopped"
 
     frames_dir  = WORK_DIR / "frames"
-    frame_files = sorted(frames_dir.glob("frame_*.png")) if frames_dir.exists() else []
+    frame_files = sorted(frames_dir.glob("frame_*.jpg")) if frames_dir.exists() else []
     frame_count = len(frame_files)
 
     fps_render    = 0.0

@@ -674,7 +674,7 @@ def _composite_floor_plan_frame(
 def _write_frame(canvas: Image.Image, path: Path) -> None:
     if canvas.mode == "RGBA":
         canvas = canvas.convert("RGB")
-    canvas.save(str(path), format="PNG")
+    canvas.save(str(path), quality=90)
 
 
 # ─── Main compositor ──────────────────────────────────────────────────────────
@@ -754,7 +754,7 @@ def composite_floor_plan_scene(
         img = _composite_floor_plan_frame(
             bg, markers, layout, current_frame, speaking, shape, lips
         )
-        path = output_dir / f"frame_{current_frame:06d}.png"
+        path = output_dir / f"frame_{current_frame:06d}.jpg"
         _write_frame(img, path)
         frame_paths.append(path)
         current_frame += 1

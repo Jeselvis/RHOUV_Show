@@ -34,7 +34,7 @@ def main() -> None:
     n_done = len(completed)
 
     frames_dir = work_dir / "frames"
-    frame_files = sorted(frames_dir.glob("frame_*.png")) if frames_dir.exists() else []
+    frame_files = sorted(frames_dir.glob("frame_*.jpg")) if frames_dir.exists() else []
     frame_count = len(frame_files)
 
     # Latest frame activity

@@ -1344,8 +1344,8 @@ def _render_drama_frames(
         if not clip_frames:
             for _ in range(n_frames):
                 img = _frame()
-                p = output_dir / f"frame_{frame:06d}.png"
-                img.save(p); paths.append(p); frame += 1
+                p = output_dir / f"frame_{frame:06d}.jpg"
+                img.convert("RGB").save(p, quality=90); paths.append(p); frame += 1
             return paths
 
         anchor_char = victim if config.get("anchor") == "victim" else aggressor
@@ -1361,8 +1361,8 @@ def _render_drama_frames(
             if anchor_char:
                 ax = _char_x(anchor_char)
                 base.paste(clip, (ax + ox - clip.width // 2, CHAR_Y + oy), clip)
-            p = output_dir / f"frame_{frame:06d}.png"
-            base.convert("RGB").save(p); paths.append(p); frame += 1
+            p = output_dir / f"frame_{frame:06d}.jpg"
+            base.convert("RGB").save(p, quality=90); paths.append(p); frame += 1
 
     elif action_name == "shake":
         shake_px = config.get("shake_px", 8)
@@ -1371,8 +1371,8 @@ def _render_drama_frames(
         for i in range(n_frames):
             xoff = {target.name: offsets[min(i, len(offsets) - 1)]} if target else {}
             img = _frame(x_offsets=xoff)
-            p = output_dir / f"frame_{frame:06d}.png"
-            img.save(p); paths.append(p); frame += 1
+            p = output_dir / f"frame_{frame:06d}.jpg"
+            img.convert("RGB").save(p, quality=90); paths.append(p); frame += 1
 
     elif action_name == "slap":
         impact_frame_i = config.get("impact_frame", 4)
@@ -1385,16 +1385,16 @@ def _render_drama_frames(
                 vx = _char_x(victim)
                 ox, oy = config.get("offset", [0, -400])
                 img.paste(star, (vx + ox - star.width // 2, CHAR_Y + oy), star)
-            p = output_dir / f"frame_{frame:06d}.png"
-            img.convert("RGB").save(p); paths.append(p); frame += 1
+            p = output_dir / f"frame_{frame:06d}.jpg"
+            img.convert("RGB").save(p, quality=90); paths.append(p); frame += 1
 
     elif action_name == "slide_exit":
         target = aggressor
         for i in range(n_frames):
             xoff = {target.name: int(FRAME_WIDTH * i / n_frames)} if target else {}
             img = _frame(x_offsets=xoff)
-            p = output_dir / f"frame_{frame:06d}.png"
-            img.save(p); paths.append(p); frame += 1
+            p = output_dir / f"frame_{frame:06d}.jpg"
+            img.convert("RGB").save(p, quality=90); paths.append(p); frame += 1
 
     elif action_name == "rise":
         translate_y = config.get("translate_y", -20)
@@ -1402,22 +1402,22 @@ def _render_drama_frames(
         for i in range(n_frames):
             yoff = {target.name: int(translate_y * i / n_frames)} if target else {}
             img = _frame(y_offsets=yoff)
-            p = output_dir / f"frame_{frame:06d}.png"
-            img.save(p); paths.append(p); frame += 1
+            p = output_dir / f"frame_{frame:06d}.jpg"
+            img.convert("RGB").save(p, quality=90); paths.append(p); frame += 1
 
     elif action_name == "laugh":
         mouth_seq = config.get("mouth_sequence", ["B", "C"] * 6)
         name = aggressor.name if aggressor else None
         for i in range(n_frames):
             img = _frame(speaking=name, shape=mouth_seq[i % len(mouth_seq)])
-            p = output_dir / f"frame_{frame:06d}.png"
-            img.save(p); paths.append(p); frame += 1
+            p = output_dir / f"frame_{frame:06d}.jpg"
+            img.convert("RGB").save(p, quality=90); paths.append(p); frame += 1
 
     else:
         for _ in range(n_frames):
             img = _frame()
-            p = output_dir / f"frame_{frame:06d}.png"
-            img.save(p); paths.append(p); frame += 1
+            p = output_dir / f"frame_{frame:06d}.jpg"
+            img.convert("RGB").save(p, quality=90); paths.append(p); frame += 1
 
     return paths
 
@@ -1553,8 +1553,8 @@ def composite_scene(
         if est.size != (FRAME_WIDTH, FRAME_HEIGHT):
             est = est.resize((FRAME_WIDTH, FRAME_HEIGHT), Image.LANCZOS)
         for _ in range(ESTABLISHING_FRAMES):
-            p = output_dir / f"frame_{frame:06d}.png"
-            est.save(p)
+            p = output_dir / f"frame_{frame:06d}.jpg"
+            est.save(p, quality=90)
             frame_paths.append(p)
             frame += 1
 
@@ -1738,8 +1738,8 @@ def composite_scene(
             if burn_anim_remaining > 0:
                 img = _apply_burn_overlay(img, burn_anim_remaining, frame, assets_dir)
                 burn_anim_remaining -= 1
-            path = output_dir / f"frame_{frame:06d}.png"
-            img.save(path)
+            path = output_dir / f"frame_{frame:06d}.jpg"
+            img.convert("RGB").save(path, quality=90)
             frame_paths.append(path)
             frame += 1
 
@@ -1785,8 +1785,8 @@ def composite_scene(
                         ).convert("RGBA")
                         _composite_close_up(canvas, char, "X", frame, lips or None,
                                             arms=None, arm_right=None)
-                        canvas.convert("RGB").save(output_dir / f"frame_{frame:06d}.png")
-                        frame_paths.append(output_dir / f"frame_{frame:06d}.png")
+                        canvas.convert("RGB").save(output_dir / f"frame_{frame:06d}.jpg", quality=90)
+                        frame_paths.append(output_dir / f"frame_{frame:06d}.jpg")
                         frame += 1
                 else:
                     arm_states = {f"{char.name}_right": "wineglass"}
@@ -1795,8 +1795,8 @@ def composite_scene(
                                              lips=lips or None, foreground=table_fg,
                                              scene_mode=dominant_mode, arms=arms_arg,
                                              arm_states=arm_states)
-                        p = output_dir / f"frame_{frame:06d}.png"
-                        img.save(p)
+                        p = output_dir / f"frame_{frame:06d}.jpg"
+                        img.convert("RGB").save(p, quality=90)
                         frame_paths.append(p)
                         frame += 1
 
@@ -1823,8 +1823,8 @@ def composite_scene(
             if burn_anim_remaining > 0:
                 base = _apply_burn_overlay(base, burn_anim_remaining, frame, assets_dir)
                 burn_anim_remaining -= 1
-            p = output_dir / f"frame_{frame:06d}.png"
-            base.save(p)
+            p = output_dir / f"frame_{frame:06d}.jpg"
+            base.convert("RGB").save(p, quality=90)
             frame_paths.append(p)
             frame += 1
     else:
