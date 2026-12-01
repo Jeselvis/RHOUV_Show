@@ -39,11 +39,22 @@ def load_voices(config_path: Path | str = "config/voices.yaml") -> dict[str, Voi
 
 # --- Kokoro backend ---
 
+# Single KPipeline instance reused across all lines (model load is expensive).
+_kokoro_pipeline: "object | None" = None
+
+
+def _get_kokoro_pipeline() -> "object":
+    global _kokoro_pipeline
+    if _kokoro_pipeline is None:
+        from kokoro import KPipeline
+        _kokoro_pipeline = KPipeline(lang_code="a")
+    return _kokoro_pipeline
+
+
 def _synth_kokoro(text: str, voice_id: str, speed: float, output_path: Path) -> None:
     import numpy as np
-    from kokoro import KPipeline
 
-    pipeline = KPipeline(lang_code="a")
+    pipeline = _get_kokoro_pipeline()
     chunks = [audio for _, _, audio in pipeline(text, voice=voice_id, speed=speed)]
     sf.write(output_path, np.concatenate(chunks), 24000)
 

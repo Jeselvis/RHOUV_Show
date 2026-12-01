@@ -185,7 +185,14 @@ Shot manifest saved to `output/episode_<ts>.shots.json` for inspection.
 
 Shot types: `establishing` · `dialogue_wide` · `dialogue_medium` · `dialogue_close` · `side_table` · `reaction` · `confessional` · `drama`
 
-**Current state:** Director generates and saves the manifest. Renderer still uses `dialogue_wide` for all shots — composite.py shot-type dispatch not yet wired. Next step: implement shot framing modes in composite.py so the manifest actually drives framing.
+**Current state:** Director wired into composite.py. Shot dispatch active:
+- `dialogue_wide` → full table composite (all chars, arms, foreground)
+- `dialogue_medium` / `dialogue_close` / no manifest → close-up with arms (blurred bg)
+- `reaction` → named character close-up after triggering line (duration_frames, default 24)
+- Fallback when no manifest and no establishing_shot.png → wide table
+- `side_table` not yet implemented (falls back to close-up)
+
+Arms now pass through to close-up shots (`arm_right/arm_left` from director or rules-based `_pick_arm`).
 
 ## Character rig pipeline (5-view system)
 
@@ -373,14 +380,44 @@ Resume skips completed scenes (audio+frames already on disk) and reconstructs `a
 
 **Progress tracking only works when `--workdir` is passed.** Without it, work_dir is a tempdir that gets cleaned up — no progress.json written.
 
+## Background asset specs (OpenArt)
+
+**Model:** GPT Image 2.5 Sunburst (`gpt-image-2-5-sunburst`, `text2image`) — 10 credits/image
+**Aspect ratio:** `16:9` (outputs 2304×1296 PNG) → resize with `sips -z 720 1280` → 1280×720
+**Style:** photorealistic interior photograph, `--style photo`
+
+### Yacht charter set (episode_20261127T034331)
+
+| File | Prompt summary |
+|---|---|
+| `assets/scenes/pre_dinner.png` | Luxury superyacht salon lounge, cream sofa backrest at ~37% frame height, portholes, sunset ocean, characters seat at sofa level, empty room |
+| `assets/scenes/lobby.png` | Superyacht teak deck exterior at night, handrail, stars, moonlit ocean, champagne cooler, ambient deck lighting, empty |
+| `assets/scenes/table.png` | Superyacht formal dining salon, 6 navy high-back chairs evenly behind long white-tablecloth table, 6 place settings, brass portholes, crystal chandelier, mahogany walls, empty. **NO tall centerpieces, floral arrangements, or candles blocking the table surface** — items in that zone will conflict with character compositing. Low items (wine glasses close to chairs) OK. |
+| `assets/scenes/establishing_shot.png` | Copy of `table.png` (same geometry — no people composited at this layer) |
+| `assets/scenes/confessional.png` | Superyacht stateroom, cream armchair, oval porthole, sailboat painting, nautical charts, warm lamp light, empty |
+
+**Key constraint — table/establishing shot:** Table surface must fill lower 40% of frame, chair backs in upper half. Characters positioned at `CHAR_Y=680`; chair backs must be at or above that Y. Six chairs must span full width of 1280px frame.
+
+**Key constraint — no obstructions in character zone:** No tall centerpieces, candle arrangements, or floral displays in the center or near side of the table. These will visually conflict with far-side characters during compositing. The existing `table_front.png` foreground layer handles near-edge illusion. Future: generate centerpiece as separate transparent PNG, paste after far-side chars (like `table_front.png` pattern) for mid-table depth.
+
+**Key constraint — pre_dinner:** Sofa backrest at `~37% frame height` (y≈270/720). Matches `face_pin_frac=0.42` for pre-dinner compositor.
+
+---
+
 ## Status
 
 Pipeline complete and smoke-tested end-to-end (TTS + lipsync + composite + encode all working).
-LLM director built — manifest generation working, framing dispatch not yet wired into composite.py.
+LLM director built and wired — manifest generation + composite.py shot dispatch both working.
 Character re-rigging complete (Nov 2026): all 6 chars have body/side/seated/back rigs. See `build-log.md` for process and upload handles.
 Girls Trip floor plan compositor built (Nov 2026): `renderer/floorplan.py` complete, BFS room measurement working, all 6 chars placing inside correct rooms.
 
 **Pending:**
 - Title screen (3s / 72 frames) at episode start — not yet implemented
-- LLM director shot dispatch in composite.py — manifest generated but framing not wired
+- `side_table` shot type in composite.py — not yet implemented (falls back to close-up)
 - Girls Trip: wire `composite_floor_plan_scene()` into `render.py` routing (detect room_pick/room_move cues in scene, dispatch to floor plan path)
+
+**Bug fixes applied (Nov 2026):**
+- Bug: establishing shot fired before confessional/pre_dinner → fixed: only fires when first line is table_talk
+- Bug: lip sync drift from fixed 7-frame gaps vs timestamp-based audio gaps → fixed: gap_frames precomputed from timestamps
+- Bug: pre_dinner showed all 6 chars; zoom crop removed couch → fixed: filter to speakers only, removed zoom, face_pin_frac=0.42
+- Bug: arms never rendered (close-up passed arms=None) → fixed: arm states now passed through to close-up compositor

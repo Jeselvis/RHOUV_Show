@@ -1,0 +1,10 @@
+{
+  "episode": "../RHOUV/runs/episode_20261127T034331.jsonl",
+  "output_path": "output/episode_yacht_v1.mp4",
+  "total_scenes": 4,
+  "started_at": "2026-12-01T08:25:37.071504",
+  "opening_frames": 120,
+  "completed_scenes": [],
+  "pid": 5149,
+  "last_updated": "2026-12-01T08:26:43.414281"
+}

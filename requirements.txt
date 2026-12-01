@@ -4,7 +4,7 @@ edge-tts>=6.1.0
 
 # Image compositing
 Pillow>=10.0.0
-numpy>=1.26.0
+numpy>=1.26.0,<2.0.0  # torch 2.2.2 compiled against numpy 1.x; numpy 2.x breaks it on macOS x86
 
 # Audio
 pydub>=0.25.1
@@ -12,6 +12,9 @@ soundfile>=0.12.1
 
 # Config
 PyYAML>=6.0.1
+
+# Transformers — must stay <5.0 on macOS x86 where max torch is 2.2.2 (transformers 5+ requires torch 2.6+)
+transformers>=4.40.0,<5.0.0
 
 # LLM director (optional — only needed with --director flag)
 anthropic>=0.40.0

@@ -41,6 +41,12 @@ def run_rhubarb(audio_path: Path, text: str) -> list[MouthCue]:
             capture_output=True,
             text=True,
             check=True,
+            timeout=120,  # 2 min hard limit; rhubarb should finish in <10s normally
+        )
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(
+            f"rhubarb timed out after 120s on {audio_path.name!r}. "
+            "Audio may be corrupted or too long."
         )
     finally:
         dialog_path.unlink(missing_ok=True)

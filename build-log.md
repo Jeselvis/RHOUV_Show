@@ -352,6 +352,34 @@ Progress when last checked: scene 1/4 composited (10,259 frames), scene 2/4 "Day
 Check if still running: `ps -p 53188`
 Output MP4 will land in `output/` when encode step completes.
 
+## Renderer resource + safety fixes (Dec 2026)
+
+**Problem:** Render was bogging down macOS requiring hard restarts. Root causes identified and fixed.
+
+### Fix 1 — Process priority (`render.py`)
+`os.nice(10)` at import time. Render runs at below-normal CPU priority. OS scheduler keeps UI/desktop responsive during long renders. Without this, render consumed 100% of available cores and starved the window manager.
+
+### Fix 2 — KPipeline cache (`tts.py`)
+`KPipeline(lang_code="a")` was instantiated fresh for every TTS line — loading the Kokoro ML model from disk on each call. For a 50-line episode that's 50 model loads. Fixed: module-level `_kokoro_pipeline` singleton, created once on first call, reused for all subsequent lines.
+
+### Fix 3 — Blurred background precompute (`composite.py`)
+`ImageFilter.GaussianBlur(radius=18)` on a 1280×720 image was running inside the per-frame loop for close-up, lobby, drank, and reaction shot paths. The result is identical for every frame of a line — static blurred background. Fixed: compute once before the frame loop, `.copy()` from the precomputed result per frame. Applied at 4 sites:
+- `_render_one_line()` — close-up path (`_blurred_closeup_bg`)
+- `_render_one_line()` — lobby path (`_blurred_lobby_bg`)
+- `_fire_cue()` drank handler (`_drank_blurred`)
+- `_render_one_line()` reaction shot (`_reaction_blurred`)
+
+### Fix 4 — Skin color cache (`composite.py`)
+`_paste_lips()` called `render_character(char.rig, scale)` on every frame to get a skin tone sample. Full rig render (all parts composited in z-order) was happening once per frame per character purely to read a ~6×4px patch of color. Fixed: `_skin_color_cache: dict[str, tuple[int,int,int]]` keyed by character name. Sample computed once at scale=1.0 (color is scale-invariant), cached permanently for the session.
+
+### Fix 5 — Rhubarb subprocess timeout (`lipsync.py`)
+Rhubarb `subprocess.run()` had no timeout. A hung Rhubarb process (bad audio, zombie binary) would stall the render indefinitely with no way to recover short of killing the process. Fixed: `timeout=120` — 2 minute hard limit. Rhubarb normally completes in <10s. Timeout raises `RuntimeError` with the filename so the caller knows what failed.
+
+### Dead code removed
+- `VoiceConfig` import in `render.py` — class defined in `tts.py`, imported but never referenced in `render.py`.
+
+---
+
 ## Future improvements
 
 ### Mood-based TTS (composure_delta)

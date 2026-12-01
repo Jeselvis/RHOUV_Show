@@ -56,17 +56,21 @@ _LOBBY_LISTEN_X_FRAC     = 0.58   # listener left edge at 58% (right side, head 
 _LOBBY_LISTEN_DARKEN     = 0.72   # multiply RGB by this to push listener to bg
 
 # Non-table scene layouts: (scale, char_y, clip_y)
+
+# SCENE_LAYOUTS: (scale, char_y, clip_y, face_pin_frac)
+# face_pin_frac: fraction of frame height where face lands (seated-portrait path).
+#   confessional 0.18 → face high in frame (talking-head close-up feel)
+#   pre_dinner   0.42 → face mid-frame so body fills down to couch level
 SCENE_LAYOUTS: dict[str, tuple] = {
-    "confessional": (1.4,  620, None),
-    "pre_dinner":   (0.42, 680, None),
-    "default":      (0.42, 680, None),
+    "confessional": (1.4,  620, None, 0.18),
+    "pre_dinner":   (0.42, 680, None, 0.42),
+    "default":      (0.42, 680, None, 0.18),
 }
 
 # Zoom-crop for specific scene modes: crop top N% of height (maintaining 16:9), scale back to full frame.
 # Value = fraction of frame HEIGHT to keep (e.g. 0.73 = keep top 73%, zoom in 1.37x)
-_SCENE_ZOOM: dict[str, float] = {
-    "pre_dinner": 0.73,
-}
+# pre_dinner removed: zoom was cropping the couch out of the background.
+_SCENE_ZOOM: dict[str, float] = {}
 
 
 def _zoom_crop(img: Image.Image, keep_h_frac: float) -> Image.Image:
@@ -536,6 +540,11 @@ def _desaturate(img: Image.Image) -> Image.Image:
     ))
 
 
+# Cache skin color per character name — computed once from body rig at scale=1.0.
+# Color doesn't change with scale; sampling at full res and proportional coords is equivalent.
+_skin_color_cache: dict[str, tuple[int, int, int]] = {}
+
+
 def _sample_skin(img: Image.Image, cx: int, y: int) -> tuple[int, int, int]:
     """Sample skin color from character image just above the mouth."""
     rgba = img.convert("RGBA")
@@ -628,9 +637,11 @@ def composite_frame(
         _composite_table_a(canvas, background, characters, speaking_name, mouth_shape,
                            frame, x_offsets, y_offsets, lips, arms, arm_states)
     else:
-        scale, char_y, clip_y = SCENE_LAYOUTS.get(scene_mode, SCENE_LAYOUTS["default"])
+        _layout = SCENE_LAYOUTS.get(scene_mode, SCENE_LAYOUTS["default"])
+        scale, char_y, clip_y = _layout[:3]
+        face_pin_frac = _layout[3] if len(_layout) > 3 else 0.18
         _composite_simple(canvas, characters, speaking_name, mouth_shape, frame,
-                          x_offsets, y_offsets, lips, scale, char_y, clip_y)
+                          x_offsets, y_offsets, lips, scale, char_y, clip_y, face_pin_frac)
 
     if foreground is not None:
         fg = foreground.convert("RGBA")
@@ -683,11 +694,16 @@ def _paste_lips(canvas: Image.Image, char: CharacterState, speaking: bool,
     my = frame_y + int(mouth_cy * scale) - lip_h // 2
     if clip_y is not None and my >= clip_y:
         return
-    # Skin ellipse erases underlying frozen mouth
-    char_img_full = render_character(char.rig, scale)
-    skin_y = int((mouth_cy - lm.get("mouth_h", rh * 0.02) * 0.9) * scale)
-    skin_x = int(mouth_cx * scale)
-    skin_color = _sample_skin(char_img_full, skin_x, skin_y)
+    # Skin ellipse erases underlying frozen mouth.
+    # Sample once at scale=1.0 and cache — color doesn't change with scale.
+    if char.name not in _skin_color_cache:
+        ref_img = render_character(char.rig, 1.0)
+        _skin_color_cache[char.name] = _sample_skin(
+            ref_img,
+            int(mouth_cx),
+            int(mouth_cy - lm.get("mouth_h", rh * 0.02) * 0.9),
+        )
+    skin_color = _skin_color_cache[char.name]
     ImageDraw.Draw(canvas).ellipse([mx, my, mx + lip_w, my + lip_h], fill=skin_color)
     lip_scaled = lip_img.resize((lip_w, lip_h), Image.LANCZOS)
     canvas.paste(lip_scaled, (mx, my), lip_scaled)
@@ -1214,6 +1230,7 @@ def _composite_simple(
     scale_base: float,
     char_y: int,
     clip_y: int | None,
+    face_pin_frac: float = 0.18,
 ) -> None:
     """Simple layout for confessional / default scenes."""
     n = len(characters)
@@ -1238,10 +1255,10 @@ def _composite_simple(
             if not speaking:
                 scaled = _desaturate(scaled)
             x = cx - sw // 2
-            # Pin portrait so face lands at ~18% of frame height.
+            # Pin portrait so face lands at face_pin_frac of frame height.
             # Eyes ≈ mouth_y_frac * 0.75 from portrait top.
             face_in_portrait = sh * char.seated_mouth_y_frac * 0.75
-            target_face_y = int(FRAME_HEIGHT * 0.18)
+            target_face_y = int(FRAME_HEIGHT * face_pin_frac)
             y = int(target_face_y - face_in_portrait) + bob + cy_off
             effective_clip = clip_y
             clipped = _clip_char(scaled, y, effective_clip) if effective_clip else scaled
@@ -1546,9 +1563,12 @@ def composite_scene(
     receipt_anim_remaining = 0   # frames left in receipt pop-up animation
     burn_anim_remaining = 0      # frames left in fire/burn pop-up animation
 
-    # Establishing shot: 36 silent frames at scene open (table scenes only).
-    has_table = any(_line_scene_mode(l) == "table" for l in scene.lines)
-    if establishing_shot is not None and has_table:
+    # Establishing shot: 36 silent frames at scene open.
+    # Only fire when the scene OPENS with table dialogue — not when confessional/pre_dinner
+    # events appear first (even if table talk appears later in the same scene).
+    _first_dl = scene.lines[0] if scene.lines else None
+    _first_is_table = _first_dl is not None and _line_scene_mode(_first_dl) == "table"
+    if establishing_shot is not None and _first_is_table:
         est = establishing_shot.convert("RGB")
         if est.size != (FRAME_WIDTH, FRAME_HEIGHT):
             est = est.resize((FRAME_WIDTH, FRAME_HEIGHT), Image.LANCZOS)
@@ -1604,12 +1624,18 @@ def composite_scene(
     arms_arg = arms or None
     char_by_name = {c.name.lower(): c for c in characters}
 
-    # Director manifest lookup for this scene
+    # Director manifest lookup for this scene.
+    # _manifest_lookup: line_index → primary shot (dialogue/confessional/etc.)
+    # _reaction_lookup: line_index → reaction shot to render AFTER that line's frames
     _manifest_lookup: dict[int, object] = {}
+    _reaction_lookup: dict[int, object] = {}
     if shot_manifest:
         for _shot in shot_manifest:
             if _shot.scene_index == scene_index and _shot.line_index is not None:
-                _manifest_lookup[_shot.line_index] = _shot
+                if _shot.shot_type == "reaction":
+                    _reaction_lookup[_shot.line_index] = _shot
+                else:
+                    _manifest_lookup[_shot.line_index] = _shot
     _arm_history: dict[str, list] = {}   # char_name → recent arm states (last 3)
     _line_idx = 0                        # position in scene.lines (skips silence)
     _lobby_listener: str | None = None   # name of previous lobby speaker (shown as back-of-head)
@@ -1624,6 +1650,47 @@ def composite_scene(
     lipsync_map = {id(line): (audio_path, mouth_cues)
                    for line, audio_path, mouth_cues in lipsync_list}
 
+    # Pre-dinner participants: filter to only chars who speak in pre_dinner lines.
+    # This prevents all 6 dinner guests from appearing in a 2-person couch scene.
+    _predinner_speaker_keys: set[str] = set()
+    for _l in scene.lines:
+        if _line_scene_mode(_l) == "pre_dinner":
+            _predinner_speaker_keys.add(_l.speaker.lower())
+            _predinner_speaker_keys.add(_l.speaker.split()[0].lower())
+    _predinner_chars: list[CharacterState] = []
+    if _predinner_speaker_keys:
+        from dataclasses import replace as _dcrp
+        _pd_matched = [
+            _c for _c in characters
+            if (_c.name.lower() in _predinner_speaker_keys
+                or _c.name.split()[0].lower() in _predinner_speaker_keys)
+        ]
+        _predinner_chars = [_dcrp(_c, slot=i) for i, _c in enumerate(_pd_matched)]
+
+    # Precompute gap_frames per dialogue line using timestamps.
+    # Matches encode.py concat_audio() logic exactly so video gaps stay in sync with audio.
+    _ordered_dlines = [(i, e) for i, e in enumerate(scene.events)
+                       if isinstance(e, DialogueLine)]
+    _gap_frames_lookup: dict[int, int] = {}
+    for _di, (ev_i, _dline) in enumerate(_ordered_dlines):
+        _ld = lipsync_map.get(id(_dline))
+        if _ld is None:
+            _gap_frames_lookup[ev_i] = 0
+            continue
+        if _di < len(_ordered_dlines) - 1:
+            _, _next_dline = _ordered_dlines[_di + 1]
+            _a_tmp, _sr_tmp = sf.read(_ld[0])
+            _line_dur_s = len(_a_tmp) / _sr_tmp
+            if (isinstance(_dline.timestamp, (int, float))
+                    and isinstance(_next_dline.timestamp, (int, float))):
+                _gap_ms = max(0.0,
+                    (_next_dline.timestamp - _dline.timestamp - _line_dur_s) * 1000)
+            else:
+                _gap_ms = float(_DEFAULT_GAP_MS)
+            _gap_frames_lookup[ev_i] = int(_gap_ms / 1000 * FPS)
+        else:
+            _gap_frames_lookup[ev_i] = 0  # last line, no trailing gap
+
     # --- Per-line render helper (shared by both interleaved and fallback paths) ---
     def _render_one_line(line: DialogueLine, audio_path: Path,
                          mouth_cues: list, gap_frames: int) -> None:
@@ -1634,6 +1701,8 @@ def composite_scene(
             return
 
         _mshot = _manifest_lookup.get(_line_idx)
+        # shot_type drives framing; None → default behaviour per scene mode
+        _shot_type: "str | None" = _mshot.shot_type if _mshot else None
         if _mshot and _mshot.arm_right is not None:
             _line_arm_right = _mshot.arm_right
             _line_arm_left  = _mshot.arm_left
@@ -1652,7 +1721,9 @@ def composite_scene(
         line_bgo  = _get_bgo(line.event_type)
 
         line_chars = characters
-        if line_mode == "confessional":
+        if line_mode == "pre_dinner" and _predinner_chars:
+            line_chars = _predinner_chars
+        elif line_mode == "confessional":
             speaker_key = line.speaker.lower()
             speaker_char = char_by_name.get(speaker_key)
             if speaker_char is None:
@@ -1669,6 +1740,14 @@ def composite_scene(
 
         if "receipt" in line.text.lower() and receipt_anim_remaining == 0:
             receipt_anim_remaining = _RECEIPT_TOTAL
+
+        # Resolve speaker char once before the frame loop (used in close-up path)
+        _speaker_c: "CharacterState | None" = char_by_name.get(line.speaker.lower())
+        if _speaker_c is None and line.speaker:
+            _sp_first = line.speaker.split()[0].lower()
+            _speaker_c = next(
+                (c for c in characters if c.name.lower().startswith(_sp_first)), None
+            )
 
         _lobby_spk_c: "CharacterState | None" = None
         _lobby_lst_c: "CharacterState | None" = None
@@ -1694,29 +1773,49 @@ def composite_scene(
                     None,
                 )
 
+        # Director shot dispatch for table mode:
+        #   dialogue_wide  → full table composite (all chars, arms, foreground)
+        #   dialogue_close / dialogue_medium / None+establishing_shot → close-up with arms
+        #   None+no establishing_shot → wide (fallback, no director)
+        _use_wide_table = (line_mode == "table" and
+                           (_shot_type == "dialogue_wide"
+                            or (establishing_shot is None and _shot_type is None)))
+
+        # Precompute static blurred backgrounds once per line (not per frame).
+        # GaussianBlur on a 1280×720 image is expensive; the result is identical every frame.
+        _blurred_closeup_bg: "Image.Image | None" = None
+        _blurred_lobby_bg: "Image.Image | None" = None
+        if line_mode == "table" and not _use_wide_table:
+            _blurred_closeup_bg = line_bg.copy().convert("RGB").filter(
+                ImageFilter.GaussianBlur(radius=18)
+            )
+        elif line_mode == "lobby":
+            _blurred_lobby_bg = line_bg.copy().convert("RGB").filter(
+                ImageFilter.GaussianBlur(radius=12)
+            )
+
         for i in range(n_frames + gap_frames):
             is_gap = i >= n_frames
             shape = "X" if is_gap else shape_at_frame(mouth_cues, i, FPS)
             gap_speaker = "" if is_gap else line.speaker
-            if line_mode == "table" and establishing_shot is not None:
-                canvas = line_bg.copy().convert("RGB").filter(
-                    ImageFilter.GaussianBlur(radius=18)
-                ).convert("RGBA")
-                s_key = line.speaker.lower()
-                speaker_c = char_by_name.get(s_key)
-                if speaker_c is None:
-                    _first = line.speaker.split()[0].lower()
-                    speaker_c = next(
-                        (c for c in characters if c.name.lower().startswith(_first)), None
-                    )
-                if speaker_c:
-                    _composite_close_up(canvas, speaker_c, shape, frame, lips or None,
-                                        arms=None, arm_right=None, arm_left=None)
-                img = canvas.convert("RGB")
+            if line_mode == "table":
+                if _use_wide_table:
+                    img = composite_frame(line_bg, line_chars, gap_speaker, shape, frame,
+                                          lips=lips or None, foreground=line_fg,
+                                          scene_mode=line_mode, arms=arms_arg,
+                                          bg_overlay=line_bgo)
+                else:
+                    # Close-up: dialogue_close / dialogue_medium / default
+                    # Arms now passed through so director arm states appear in close-ups.
+                    canvas = _blurred_closeup_bg.copy().convert("RGBA")
+                    if _speaker_c:
+                        _composite_close_up(canvas, _speaker_c, shape, frame, lips or None,
+                                            arms=arms_arg,
+                                            arm_right=_line_arm_right,
+                                            arm_left=_line_arm_left)
+                    img = canvas.convert("RGB")
             elif line_mode == "lobby":
-                canvas = line_bg.copy().convert("RGB").filter(
-                    ImageFilter.GaussianBlur(radius=12)
-                ).convert("RGBA")
+                canvas = _blurred_lobby_bg.copy().convert("RGBA")
                 if _lobby_spk_c:
                     _composite_lobby(canvas, _lobby_spk_c, _lobby_lst_c, shape, frame,
                                      lips or None, arms=arms_arg,
@@ -1742,6 +1841,30 @@ def composite_scene(
             img.convert("RGB").save(path, quality=90)
             frame_paths.append(path)
             frame += 1
+
+        # Director reaction shot: render named character close-up after this line
+        _rshot = _reaction_lookup.get(_line_idx)
+        if _rshot and _rshot.reaction_char:
+            _rc_key = _rshot.reaction_char.lower()
+            _rc = char_by_name.get(_rc_key)
+            if _rc is None:
+                _rc_first = _rshot.reaction_char.split()[0].lower()
+                _rc = next(
+                    (c for c in characters if c.name.lower().startswith(_rc_first)), None
+                )
+            _rdur = _rshot.duration_frames or 24
+            _reaction_blurred = line_bg.copy().convert("RGB").filter(
+                ImageFilter.GaussianBlur(radius=18)
+            )
+            for _ri in range(_rdur):
+                _rcanvas = _reaction_blurred.copy().convert("RGBA")
+                if _rc:
+                    _composite_close_up(_rcanvas, _rc, "X", frame, lips or None,
+                                        arms=arms_arg, arm_right=None, arm_left=None)
+                _rpath = output_dir / f"frame_{frame:06d}.jpg"
+                _rcanvas.convert("RGB").save(_rpath, quality=90)
+                frame_paths.append(_rpath)
+                frame += 1
 
         if line_mode == "lobby":
             new_spk = line.speaker.split()[0].lower()
@@ -1779,10 +1902,11 @@ def composite_scene(
             char = _find_char(cue.speaker or cue.content, characters)
             if char:
                 if establishing_shot is not None:
+                    _drank_blurred = table_bg.copy().convert("RGB").filter(
+                        ImageFilter.GaussianBlur(radius=18)
+                    )
                     for _ in range(DRANK_FRAMES):
-                        canvas = table_bg.copy().convert("RGB").filter(
-                            ImageFilter.GaussianBlur(radius=18)
-                        ).convert("RGBA")
+                        canvas = _drank_blurred.copy().convert("RGBA")
                         _composite_close_up(canvas, char, "X", frame, lips or None,
                                             arms=None, arm_right=None)
                         canvas.convert("RGB").save(output_dir / f"frame_{frame:06d}.jpg", quality=90)
@@ -1802,13 +1926,15 @@ def composite_scene(
 
     # --- Main render loop ---
     if scene.events:
-        # Interleaved walk: JSONL order preserved, overlays sync to triggering events
-        for event in scene.events:
+        # Interleaved walk: JSONL order preserved, overlays sync to triggering events.
+        # Use precomputed timestamp-based gap_frames so video gaps match audio exactly.
+        for _ev_i, event in enumerate(scene.events):
             if isinstance(event, DialogueLine):
                 lipsync_data = lipsync_map.get(id(event))
                 if lipsync_data:
-                    _render_one_line(event, lipsync_data[0], lipsync_data[1],
-                                     int(_DEFAULT_GAP_MS / 1000 * FPS))
+                    gap_frames = _gap_frames_lookup.get(
+                        _ev_i, int(_DEFAULT_GAP_MS / 1000 * FPS))
+                    _render_one_line(event, lipsync_data[0], lipsync_data[1], gap_frames)
             elif isinstance(event, AnimationCue):
                 _fire_cue(event)
         # Drain remaining overlay counters over idle frames
